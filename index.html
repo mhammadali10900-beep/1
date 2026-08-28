@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <title>بوت لترتيب الملفات الصوتية</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    :root {
+      --bg-color: #17212b;
+      --card-bg: #232e3c;
+      --text-color: #ffffff;
+      --accent-gold: #e5c158;
+      --accent-blue: #2ea6ff;
+      --danger-color: #ff453a;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      background-color: var(--bg-color);
+      color: var(--text-color);
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      margin: 0;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* رأس الصفحة */
+    .app-header {
+      text-align: center;
+      margin-bottom: 12px;
+    }
+
+    .app-title {
+      font-size: 1.15rem;
+      font-weight: 700;
+      color: var(--accent-gold);
+      margin: 0;
+    }
+
+    /* الشاشات التعليمية (Onboarding) */
+    .onboarding-container {
+      width: 100%;
+      max-width: 400px;
+      background-color: var(--card-bg);
+      border-radius: 20px;
+      padding: 24px;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.3);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      margin-top: 20px;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .step-content {
+      display: none;
+      min-height: 160px;
+    }
+
+    .step-content.active {
+      display: block;
+      animation: fadeIn 0.3s ease-in-out;
+    }
+
+    .step-icon {
+      font-size: 42px;
+      margin-bottom: 12px;
+    }
+
+    .step-title {
+      font-size: 1.1rem;
+      font-weight: bold;
+      color: var(--accent-blue);
+      margin-bottom: 8px;
+    }
+
+    .step-desc {
+      font-size: 0.9rem;
+      color: #b0bec5;
+      line-height: 1.5;
+    }
+
+    .onboarding-controls {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      width: 100%;
+      margin-top: 20px;
+    }
+
+    .nav-btn {
+      background: #2c3a4e;
+      color: var(--text-color);
+      border: none;
+      padding: 10px 18px;
+      border-radius: 12px;
+      font-weight: bold;
+      font-size: 0.85rem;
+      cursor: pointer;
+    }
+
+    .nav-btn.primary {
+      background: var(--accent-blue);
+      color: #fff;
+    }
+
+    .skip-btn {
+      background: transparent;
+      color: #90a4ae;
+      border: none;
+      font-size: 0.8rem;
+      cursor: pointer;
+    }
+
+    /* الواجهة الرئيسية (Main Dashboard) */
+    .main-app {
+      display: none;
+      width: 100%;
+      max-width: 400px;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .main-app.active {
+      display: flex;
+      animation: fadeIn 0.4s ease-in-out;
+    }
+
+    /* شريط التنسيق العلوي */
+    .top-toolbar {
+      display: flex;
+      gap: 6px;
+      width: 100%;
+      margin-bottom: 20px;
+      overflow-x: auto;
+      padding-bottom: 4px;
+    }
+
+    .tool-btn {
+      background: #1c2733;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      color: var(--text-color);
+      padding: 6px 14px;
+      border-radius: 8px;
+      font-weight: bold;
+      font-size: 0.85rem;
+      cursor: pointer;
+    }
+
+    .tool-btn.active {
+      background: var(--accent-gold);
+      color: #000;
+    }
+
+    /* شبكة الأزرار */
+    .grid-container {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+      width: 100%;
+      margin-bottom: 25px;
+    }
+
+    .grid-item {
+      background-color: var(--card-bg);
+      border-radius: 20px;
+      padding: 16px 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      border: 1px solid rgba(255, 255, 255, 0.05);
+      transition: background-color 0.15s, transform 0.1s;
+      user-select: none;
+      text-align: center;
+    }
+
+    .grid-item:active {
+      transform: scale(0.96);
+      background-color: #2c3a4e;
+    }
+
+    .grid-item.full-width {
+      grid-column: span 2;
+    }
+
+    .grid-item.danger {
+      color: #ff5252;
+      background-color: rgba(229, 57, 53, 0.12);
+      border-color: rgba(229, 57, 53, 0.25);
+    }
+
+    /* معاينة الملفات المرفوعة بالبرنامج المصغر */
+    .local-upload-section {
+      width: 100%;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px dashed rgba(255, 255, 255, 0.2);
+      border-radius: 16px;
+      padding: 15px;
+      text-align: center;
+      margin-bottom: 20px;
+    }
+
+    /* نص إخلاء المسؤولية المتحرك والملون */
+    .disclaimer-box {
+      width: 100%;
+      max-width: 400px;
+      overflow: hidden;
+      white-space: nowrap;
+      background: rgba(229, 193, 88, 0.1);
+      border: 1px solid var(--accent-gold);
+      border-radius: 12px;
+      padding: 10px 0;
+      margin-bottom: 70px;
+    }
+
+    .disclaimer-text {
+      display: inline-block;
+      padding-right: 100%;
+      animation: marquee 16s linear infinite;
+      font-size: 0.85rem;
+      font-weight: bold;
+      color: var(--accent-gold);
+    }
+
+    @keyframes marquee {
+      0% { transform: translate(0, 0); }
+      100% { transform: translate(-100%, 0); }
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* زر X الأحمر للإغلاق */
+    .close-btn {
+      position: fixed;
+      bottom: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 54px;
+      height: 54px;
+      border-radius: 50%;
+      background-color: var(--danger-color);
+      color: white;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 22px;
+      font-weight: bold;
+      border: none;
+      box-shadow: 0 4px 14px rgba(0,0,0,0.5);
+      cursor: pointer;
+      z-index: 99;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- العنوان الرئيسي -->
+  <div class="app-header">
+    <h1 class="app-title">📱 بوت لترتيب الملفات الصوتية</h1>
+  </div>
+
+  <!-- الشاشات التعليمية التفاعلية (Onboarding) -->
+  <div id="onboarding" class="onboarding-container">
+    <div id="step-1" class="step-content active">
+      <div class="step-icon">👋</div>
+      <div class="step-title">مرحباً بك في البوت</div>
+      <div class="step-desc">هذا البوت مخصص لجمع وتنظيم وترتيب ألبومات القصائد الصوتية والمجالس بأعلى جودة وسهولة.</div>
+    </div>
+
+    <div id="step-2" class="step-content">
+      <div class="step-icon">📂</div>
+      <div class="step-title">إضافة الملفات والصوتيات</div>
+      <div class="step-desc">يمكنك إضافة الملفات بطريقتين: إما برفعها وتحويلها مباشرة عبر شات البوت أو رفعها من جهازك عبر البرنامج المصغر.</div>
+    </div>
+
+    <div id="step-3" class="step-content">
+      <div class="step-icon">✏️</div>
+      <div class="step-title">التعديل والترتيب السريع</div>
+      <div class="step-desc">يمكنك تعديل الأسماء، الأوصاف، إعادة ترتيب أرقام القصائد، وحذف وتفريغ السلة بسلاسة.</div>
+    </div>
+
+    <div id="step-4" class="step-content">
+      <div class="step-icon">🚀</div>
+      <div class="step-title">ربط القناة والنشر المباشر</div>
+      <div class="step-desc">قم بربط قناتك بنقرة واحدة ونشر الألبوم كاملاً بتنسيق تشغيل متتابع مع خيارات الأزرار.</div>
+    </div>
+
+    <div class="onboarding-controls">
+      <button class="skip-btn" onclick="finishOnboarding()">تخطي</button>
+      <div>
+        <button id="prev-btn" class="nav-btn" onclick="prevStep()" style="display:none;">السابق</button>
+        <button id="next-btn" class="nav-btn primary" onclick="nextStep()">التالي</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- الواجهة الرئيسية للتطبيق المصغر -->
+  <div id="main-app" class="main-app">
+    
+    <!-- شريط الأدوات العلوي -->
+    <div class="top-toolbar">
+      <button class="tool-btn">B</button>
+      <button class="tool-btn">I</button>
+      <button class="tool-btn">U</button>
+      <button class="tool-btn">S</button>
+      <button class="tool-btn active">HL</button>
+    </div>
+
+    <!-- رفع مباشر ومعاينة داخل التطبيق المصغر -->
+    <div class="local-upload-section">
+      <label for="audio-file" style="cursor:pointer; font-weight:bold; font-size:0.9rem; color:var(--accent-blue);">
+        📁 رفع قصيدة مباشرة من الجهاز
+      </label>
+      <input type="file" id="audio-file" accept="audio/*" style="display:none;" onchange="handleLocalUpload(this)">
+      <div id="upload-status" style="margin-top:6px; font-size:0.8rem; color:#81c784;"></div>
+    </div>
+
+    <!-- شبكة أزرار وظائف البوت -->
+    <div class="grid-container">
+      <div class="grid-item" onclick="sendAction('add_tracks')">🎵 إضافة قصيدة</div>
+      <div class="grid-item" onclick="sendAction('play_album')">🎧 تشغيل الألبوم</div>
+
+      <div class="grid-item" onclick="sendAction('edit_title')">✏️ تعديل العنوان</div>
+      <div class="grid-item" onclick="sendAction('edit_desc')">📝 تعديل الوصف</div>
+
+      <div class="grid-item" onclick="sendAction('edit_order')">🔢 تغيير الترتيب</div>
+      <div class="grid-item" onclick="sendAction('manage_tracks')">📂 إدارة الملفات</div>
+
+      <div class="grid-item" onclick="sendAction('link_channel')">🔗 ربط القناة</div>
+      <div class="grid-item" onclick="sendAction('publish')">🚀 نشر بالقناة</div>
+
+      <div class="grid-item full-width danger" onclick="sendAction('clear_trash')">❌ تفريغ سلة المهملات</div>
+    </div>
+
+    <!-- نص إخلاء المسؤولية المتحرك والملون -->
+    <div class="disclaimer-box">
+      <div class="disclaimer-text">
+        ⚠️ إخلاء مسؤولية أمام الله ورسوله ووصي رسوله بأن هذا البوت لا يستخدم للأغاني والموسيقى المحرمة، فقط للقصائد والمجالس الحسينية.
+      </div>
+    </div>
+
+  </div>
+
+  <button class="close-btn" onclick="Telegram.WebApp.close()">✕</button>
+
+  <script>
+    const tg = window.Telegram.WebApp;
+    tg.expand();
+
+    let currentStep = 1;
+    const totalSteps = 4;
+
+    function showStep(step) {
+      for (let i = 1; i <= totalSteps; i++) {
+        document.getElementById(`step-${i}`).classList.remove('active');
+      }
+      document.getElementById(`step-${step}`).classList.add('active');
+
+      document.getElementById('prev-btn').style.display = step === 1 ? 'none' : 'inline-block';
+      document.getElementById('next-btn').innerText = step === totalSteps ? 'إنهاء والبدء' : 'التالي';
+    }
+
+    function nextStep() {
+      if (currentStep < totalSteps) {
+        currentStep++;
+        showStep(currentStep);
+      } else {
+        finishOnboarding();
+      }
+    }
+
+    function prevStep() {
+      if (currentStep > 1) {
+        currentStep--;
+        showStep(currentStep);
+      }
+    }
+
+    function finishOnboarding() {
+      document.getElementById('onboarding').style.display = 'none';
+      document.getElementById('main-app').classList.add('active');
+    }
+
+    function sendAction(action) {
+      tg.sendData(JSON.stringify({ action: action }));
+      tg.close();
+    }
+
+    function handleLocalUpload(input) {
+      if (input.files && input.files[0]) {
+        const fileName = input.files[0].name;
+        document.getElementById('upload-status').innerText = `تم اختيار: ${fileName} - يمكنك استكمال التعديل أو النشر.`;
+        tg.sendData(JSON.stringify({ action: 'local_file_selected', name: fileName }));
+      }
+    }
+  </script>
+</body>
+</html>
